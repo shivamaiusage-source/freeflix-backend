@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
-    "test:monitoring": "node --test test/monitoring.test.js"
+    "test:monitoring": "node --test test/monitoring.test.js",
+    "test:rag-cleanup": "node --test test/rag-cleanup.test.js"
   },
   "dependencies": {
     "@google/genai": "^2.7.0",

@@ -3,7 +3,7 @@ const router = express.Router();
 const multer = require('multer');
 const {
   uploadPdf, pdfChat, portfolioChat,
-  getDocuments, cleanupSessions, getModelStatus
+  getDocuments, cleanupSessions, cleanupInfo, getModelStatus
 } = require('../controllers/rag.controller');
 
 const upload = multer({
@@ -20,6 +20,7 @@ router.post('/chat', pdfChat);
 router.post('/portfolio', portfolioChat);
 router.get('/documents', getDocuments);
 router.get('/model-status', getModelStatus);
+router.get('/cleanup',  cleanupInfo);
 router.post('/cleanup', cleanupSessions);
 
 module.exports = router;

@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const pool = require('../../config/db');
 const pdfParse = require('pdf-parse/lib/pdf-parse.js');
 const { v4: uuidv4 } = require('uuid');
@@ -211,16 +212,27 @@ const getDocuments = async (req, res) => {
   }
 };
 
+// Called by an external cron job: POST with header x-cleanup-key = RAG_CLEANUP_KEY.
+// Without the key configured, or with a wrong key, it deletes nothing.
 const cleanupSessions = async (req, res) => {
+  const key = process.env.RAG_CLEANUP_KEY;
+  const given = req.get('x-cleanup-key') || '';
+  const ok = !!key && given.length === key.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(key));
+  if (!ok) return res.status(403).json({ error: 'forbidden' });
   try {
-    await pool.query("DELETE FROM rag_documents WHERE created_at < NOW() - INTERVAL '24 hours'");
-    res.json({ message: 'Cleanup complete' });
+    const result = await pool.query("DELETE FROM rag_documents WHERE created_at < NOW() - INTERVAL '24 hours'");
+    res.json({ message: 'Cleanup complete', deleted: result.rowCount });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 };
 
+// GET deletes nothing; it explains how to trigger cleanup instead of returning 404.
+const cleanupInfo = (req, res) => res.json({
+  message: 'Deletes RAG documents older than 24 h. Trigger with POST and header x-cleanup-key.',
+});
+
 module.exports = {
   uploadPdf, pdfChat, portfolioChat,
-  getDocuments, cleanupSessions, getModelStatus
+  getDocuments, cleanupSessions, cleanupInfo, getModelStatus
 };

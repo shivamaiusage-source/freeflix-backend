@@ -119,7 +119,8 @@ POST /api/rag/upload      — Upload + process PDF
 POST /api/rag/chat        — Ask question about PDF
 POST /api/rag/portfolio   — Ask portfolio assistant
 GET  /api/rag/documents   — List uploaded documents
-GET  /api/rag/cleanup     — Delete sessions older than 24h (cron)
+POST /api/rag/cleanup     — Delete documents older than 24h (cron; header x-cleanup-key: $RAG_CLEANUP_KEY)
+GET  /api/rag/cleanup     — Info only, deletes nothing
 GET  /api/rag/model-status — Current active model
 ```
 
