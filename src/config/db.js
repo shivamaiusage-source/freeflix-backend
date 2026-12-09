@@ -6,7 +6,9 @@ require('dotenv').config();
 // it reuses existing ones from the pool
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: {
+  // SSL is on by default (required for Neon). DATABASE_SSL=false exists only for
+  // a local test database, which does not speak SSL.
+  ssl: process.env.DATABASE_SSL === 'false' ? false : {
     rejectUnauthorized: false // Required for Neon DB
   }
 });
