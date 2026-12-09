@@ -97,7 +97,7 @@ Infrastructure:
 RAG SYSTEM PROJECT:
 What: AI-powered document chat and portfolio assistant
 Live URL: shivamsingh.website/rag
-Status: In progress
+Status: Live and working
 
 Features:
 1. PDF Chat — upload any PDF, ask questions, get answers with citations
@@ -120,19 +120,22 @@ How PDF Chat works:
 - User asks question → question converted to vector
 - pgvector finds 5 most similar chunks using cosine distance (<-> operator)
 - Chunks + question sent to Gemini → grounded answer with page citations
+- Only the PDF currently being chatted about is searched; weak matches are dropped
 - Sessions auto-deleted after 24 hours
+
+Assistant features:
+- Answers stream word by word (Server-Sent Events), with Stop, Copy and Regenerate
+- Conversation memory: recent turns are sent with each question, so follow-ups work
+- Model fallback chain (Gemini 3.1 Flash Lite → Gemma 4 31B → Gemma 4 26B → Gemini 2.5 Flash Lite → Gemini 3.5 Flash):
+  a rate-limited model cools down for a minute and the chain returns to the primary model automatically
+- Per-visitor rate limits protect the free-tier API quota
+- AI output is sanitized before rendering, and document text is treated as data (prompt-injection guard)
 
 Why pgvector over Pinecone/Weaviate:
 - Already using PostgreSQL — no extra service needed
 - Free with Neon DB — no additional cost
 - Simpler architecture — one less dependency
 - Cosine similarity search with ivfflat index
-
-MONITORING DASHBOARD PROJECT:
-What: Session replay, heatmaps, performance metrics dashboard
-Status: In progress (planned)
-Tech: Session Replay, D3.js, Chart.js, Angular 19, WebSockets
-Built on experience from Cavisson Systems APM work
 
 PORTFOLIO SHELL:
 Live URL: shivamsingh.website
@@ -141,7 +144,7 @@ Features:
 - Terminal animation with typewriter effect
 - Flip card project showcase
 - Count-up stats animation with IntersectionObserver
-- Lazy loaded feature modules (/freeflix, /rag, /monitoring)
+- Lazy loaded feature modules (/freeflix, /rag, /monitoring, /tools)
 - FreeFlix navbar swaps with portfolio navbar on scroll
 
 SKILLS:
@@ -184,18 +187,25 @@ What recorder.js captures:
 - DOM mutations — MutationObserver for dynamic content changes
 - JS Errors — window.onerror + unhandledrejection
 
+- Web Vitals — LCP, CLS, INP, FCP, TTFB and load time, once per page load
+
 How it works:
-- Generates UUID session ID on page load
+- Session ID kept across reloads in the same tab (30-minute idle timeout)
 - Batches events locally every 5 seconds then flushes to backend
-- Detects current app from URL path (FreeFlix, RAG, Portfolio)
-- Uses keepalive:true on beforeunload to ensure final flush
+- Retries with exponential backoff when the server is down; each batch has an id so retries are stored once
+- Capped offline buffer (drops low-value events like scrolls first, keeps errors)
+- navigator.sendBeacon on page hide/close so the last events are not lost
+- Detects current app from URL path (FreeFlix, RAG, Monitoring, Toolkit, Portfolio)
 
 Backend API routes:
 - POST /api/monitoring/session — create session record
 - POST /api/monitoring/events — batch insert events
 - GET /api/monitoring/sessions — list all sessions with filters
 - GET /api/monitoring/sessions/:id — get session + all events for replay
-- GET /api/monitoring/stats — aggregate stats
+- GET /api/monitoring/stats — aggregate stats, sessions per app
+- GET /api/monitoring/errors — JS errors grouped by message + source, with counts and last seen
+- GET /api/monitoring/vitals — Web Vitals at the 75th percentile, per page
+- Input validation, per-visitor rate limits, batched inserts in one transaction
 
 Database schema:
 - mon_sessions: id, app, origin, user_agent, screen dimensions, duration, click/page/error counts
@@ -210,6 +220,9 @@ Angular Dashboard features:
 - Navigation path visualization showing pages visited in order
 - Click map showing x/y coordinates of all clicks
 - Event list filterable by type with timestamps
+- Performance view: Web Vitals rated good / needs improvement / poor
+- Error groups view with occurrence counts and a link to the latest session
+- Handles Render cold starts with a "waking up the server" state, retry, and pagination
 
 Why this is impressive:
 - Framework-agnostic design (not tied to Angular)
@@ -217,6 +230,27 @@ Why this is impressive:
 - Built on real Cavisson Systems APM experience
 - Real data — actually monitors shivamsingh.website live
 - PostgreSQL for storage — no third party analytics service needed
+
+
+TOOLKIT PROJECT:
+What: Privacy-first file toolkit that runs entirely in the browser — files never leave the device
+Live URL: shivamsingh.website/tools
+Status: Live and working
+Similar to: iLovePDF, but nothing is uploaded
+
+Tools (15):
+- PDF: Merge PDF, Split PDF, Compress PDF, Images to PDF
+- Images: Compress / Resize / Convert Image, EXIF Remover (strips location and camera metadata)
+- Video: Trim Video, Extract Frames (FFmpeg compiled to WebAssembly)
+- Developer: JSON Formatter, Base64 Encode / Decode, JWT Decoder, Regex Tester, CSV ⇄ JSON
+- Utilities: Password Generator, QR Code Generator
+
+Tech:
+- Angular 19 standalone components, lazy loaded per tool
+- pdf-lib and pdf.js for PDFs, Web Workers so heavy work doesn't freeze the page
+- ffmpeg.wasm (self-hosted single-threaded core) for video
+- A live network meter shows that no file data is sent anywhere
+- Covered by an end-to-end browser test suite (Puppeteer)
 `;
 
 module.exports = PORTFOLIO_KNOWLEDGE;
