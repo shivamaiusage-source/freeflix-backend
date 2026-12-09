@@ -36,7 +36,10 @@
     const cls  = el.className && typeof el.className === 'string'
       ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.')
       : '';
-    const text = el.innerText?.trim().slice(0, 30) || '';
+    // Pages can opt out of text capture with a data-rec-mask attribute on any
+    // ancestor (used by the /tools pages, where text may be the user's own data).
+    const masked = typeof el.closest === 'function' && el.closest('[data-rec-mask]');
+    const text = masked ? '' : (el.innerText?.trim().slice(0, 30) || '');
     return `${tag}${id}${cls}${text ? `[${text}]` : ''}`.slice(0, MAX_TARGET_LEN);
   }
 
