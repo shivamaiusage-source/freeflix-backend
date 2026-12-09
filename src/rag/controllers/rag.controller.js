@@ -77,7 +77,14 @@ async function extractPages(buffer) {
   return { pages: pages.map(p => sanitizeText(p || '')), numpages: data.numpages };
 }
 
-/** Chunks of ~chunkSize words with overlap; each remembers the page its first word is on (1-based). */
+/** Page most of a chunk's words come from (a chunk can start at the end of the previous page). */
+function mainPage(slice) {
+  const counts = new Map();
+  for (const x of slice) counts.set(x.page, (counts.get(x.page) || 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+}
+
+/** Chunks of ~chunkSize words with overlap; each records its main page (1-based) for citations. */
 function splitIntoChunks(pages, chunkSize = 600, overlap = 80) {
   const words = [];
   pages.forEach((text, p) => { for (const w of text.split(/\s+/)) if (w) words.push({ w, page: p + 1 }); });
@@ -85,7 +92,7 @@ function splitIntoChunks(pages, chunkSize = 600, overlap = 80) {
   for (let i = 0; i < words.length; i += chunkSize - overlap) {
     const slice = words.slice(i, i + chunkSize);
     const content = slice.map(x => x.w).join(' ');
-    if (content.trim().length > 50) chunks.push({ content, page: slice[0].page });
+    if (content.trim().length > 50) chunks.push({ content, page: mainPage(slice) });
     if (i + chunkSize >= words.length) break;
   }
   return chunks;
@@ -128,6 +135,7 @@ async function answer(req, res, { systemPrompt, question, history, meta = {} }) 
   const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   const abort = new AbortController();
   res.on('close', () => { if (!res.writableEnded) abort.abort(); }); // visitor pressed Stop or left
+  if (req.socket?.destroyed) abort.abort(); // ...possibly before this handler was even reached
   const heartbeat = setInterval(() => res.write(': ping\n\n'), 15000);
 
   send('meta', meta);
